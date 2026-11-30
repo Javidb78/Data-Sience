@@ -1,675 +1,1571 @@
-# DSAI PLF Cheat Sheet – Sortiert nach Workflow
+# DSAI / PLF -- Cheat Sheet mit Mini-Beispielen und kompletten Lösungen
 
-Dieses Cheat Sheet folgt exakt dem typischen Ablauf einer Data-Science-Aufgabe und PLF:
-1. **Daten laden & erster Überblick**
-2. **Pandas (Kennzahlen `min`/`max`/`mean`/`median`, Filtern, Gruppieren & Säubern)**
-3. **Matplotlib & Seaborn (Visualisierung)**
-4. **Preprocessing (Encoding, Scaling & Missing Values)**
-5. **Lineare Regression & Evaluation (Prognose & Metriken)**
-6. **Komplette Beispiele & Probe-PLFs (Autos, Smartphones & alle Iris-Konstellationen)**
+> **Ziel:** Diese Datei ist als Nachschlagewerk für PLF-Aufgaben
+> gedacht. Zu jedem Thema gibt es: 1. eine kurze Erklärung, 2. ein
+> Mini-Beispiel, 3. typische Aufgabenformulierungen, 4. häufige Fehler,
+> 5. ein vollständiges Beispiel zum Üben.
 
----
+------------------------------------------------------------------------
 
-## 1. Daten laden & erster Überblick
+## Inhaltsverzeichnis
 
-**Kurz erklärt:** Als Erstes liest du die CSV-Datei in ein Pandas-`DataFrame` ein und prüfst, wie die Tabelle aufgebaut ist (Spaltennamen, Datentypen, fehlende Werte). Falls eine CSV-Datei Semikolons statt Kommas verwendet, ergänzt du `sep=";"`.
+1.  [Daten laden und verstehen](#1-daten-laden-und-verstehen)
+2.  [Pandas: Spalten, Kennzahlen und Daten
+    auswählen](#2-pandas-spalten-kennzahlen-und-daten-auswählen)
+3.  [Pandas: Filtern](#3-pandas-filtern)
+4.  [Pandas: Gruppieren und
+    Sortieren](#4-pandas-gruppieren-und-sortieren)
+5.  [Pandas: Fehlende Werte und Daten
+    bereinigen](#5-pandas-fehlende-werte-und-daten-bereinigen)
+6.  [Matplotlib und Seaborn](#6-matplotlib-und-seaborn)
+7.  [Preprocessing: Encoding](#7-preprocessing-encoding)
+8.  [Preprocessing: Train-Test-Split, Imputation und
+    Scaling](#8-preprocessing-train-test-split-imputation-und-scaling)
+9.  [Lineare Regression](#9-lineare-regression)
+10. [Evaluation und Interpretation](#10-evaluation-und-interpretation)
+11. [Einzelne Prognose für neue
+    Daten](#11-einzelne-prognose-für-neue-daten)
+12. [Komplettbeispiel 1: Smartphone-Analyse und
+    Preisprognose](#12-komplettbeispiel-1-smartphone-analyse-und-preisprognose)
+13. [Komplettbeispiel 2: Auto-Analyse und
+    Preisprognose](#13-komplettbeispiel-2-auto-analyse-und-preisprognose)
+14. [Komplettbeispiel 3:
+    Iris-Datensatz](#14-komplettbeispiel-3-iris-datensatz)
+15. [PLF-Aufgaben schnell erkennen](#15-plf-aufgaben-schnell-erkennen)
+16. [Häufige Fehler -- Kurzcheck](#16-häufige-fehler--kurzcheck)
 
-```python
-import pandas as pd
+------------------------------------------------------------------------
 
-# 1. CSV-Datei laden
-df = pd.read_csv("smartphones_sales.csv")  # falls nötig: sep=";"
+## 1. Daten laden und verstehen
 
-# 2. Struktur & erste Zeilen prüfen
-print("Erste 5 Zeilen:\n", df.head(5))
-print("\nLetzte 5 Zeilen:\n", df.tail(5))
-print("\nZeilen & Spalten (shape):", df.shape)
-print("\nSpaltennamen:", df.columns.tolist())
-print("\nDatentypen:\n", df.dtypes)
+### Wofür brauche ich das?
 
-# 3. Zusammenfassung & fehlende Werte (NaN)
-print("\nInfo:")
-df.info()
-print("\nStatistische Übersicht:\n", df.describe())
-print("\nFehlende Werte pro Spalte:\n", df.isnull().sum())
-```
+Am Anfang einer Data-Science-Aufgabe lädst du eine CSV-Datei und prüfst,
+wie die Daten aufgebaut sind: Zeilen, Spalten, Datentypen und fehlende
+Werte.
 
----
+### Mini-Beispiel
 
-## 2. Pandas – Kennzahlen, Filtern, Gruppieren & Säubern
-
-**Kurz erklärt:**
-* **Sinnvolle Kennzahlen:** `min()`, `max()`, `mean()` (Durchschnitt), `median()` (Mittelwert der sortierten Daten, robust gegen Ausreißer), `std()` (Streuung) und `count()` (Anzahl). Achte darauf, dass Kennzahl und Spalte fachlich zusammenpassen (z. B. `max()` beim Preis oder `min()` beim Alter, aber nicht `sum()` bei IDs).
-* **Filtern:** Mehrere Bedingungen verknüpfst du mit `&` (UND) oder `|` (ODER). Jede Einzelbedingung muss in runden Klammern `(...)` stehen!
-* **Gruppieren:** Mit `.groupby(..., as_index=False).agg(...)` berechnest du mehrere Kennzahlen pro Gruppe auf einmal.
-
-```python
+``` python
 import pandas as pd
 
 df = pd.read_csv("smartphones_sales.csv")
 
-# --- A) Sinnvolle Kennzahlen (min, max, mean, median, std, count) ---
-min_price = df["Price_EUR"].min()          # günstigstes Smartphone (€)
-max_price = df["Price_EUR"].max()          # teuerstes Smartphone (€)
-avg_price = df["Price_EUR"].mean()         # Durchschnittspreis (€)
-med_price = df["Price_EUR"].median()       # Median-Preis (€)
-std_price = df["Price_EUR"].std()          # Streuung der Preise (€)
-
-min_battery = df["Battery_mAh"].min()      # kleinster Akku (mAh)
-max_battery = df["Battery_mAh"].max()      # größter Akku (mAh)
-avg_battery = df["Battery_mAh"].mean()     # durchschnittliche Akkukapazität (mAh)
-
-youngest_age = df["Age_Months"].min()      # neuestes Gerät (in Monaten)
-oldest_age = df["Age_Months"].max()        # ältestes Gerät (in Monaten)
-total_devices = df["Phone_ID"].count()     # Anzahl gültiger Einträge
-
-print(f"Preis: Min={min_price}, Max={max_price}, Ø={avg_price:.2f}, Median={med_price:.2f}")
-print(f"Akku:  Min={min_battery}, Max={max_battery}, Ø={avg_battery:.1f}")
-print(f"Alter: Min={youngest_age} Mon., Max={oldest_age} Mon. | Anzahl={total_devices}")
-
-# Häufigkeiten & Korrelationen
-print("\nAnzahl pro Marke:\n", df["Brand"].value_counts(dropna=False))
-print("\nKorrelationen:\n", df.corr(numeric_only=True))
-
-# --- B) Spalten auswählen & entfernen ---
-s = df["Brand"]                                  # Series (1 Spalte)
-sub_df = df[["Brand", "Price_EUR"]]              # DataFrame (mehrere Spalten)
-ohne_id = df.drop(columns=["Phone_ID"])          # Spalte entfernen
-
-# --- C) Filtern (& = UND, | = ODER, .isin(), .query()) ---
-f_und = df[(df["Brand"] == "Apple") & (df["Storage_GB"] >= 256)]
-f_oder = df[(df["Brand"] == "Apple") | (df["Storage_GB"] >= 256)]
-f_isin = df[df["Brand"].isin(["Samsung", "Xiaomi"])]
-f_query = df.query("Price_EUR > 900 and Age_Months <= 6")
-
-# --- D) Gruppieren & Sortieren ---
-brand_stats = (
-    df.groupby("Brand", as_index=False)
-    .agg(
-        min_price=("Price_EUR", "min"),
-        avg_price=("Price_EUR", "mean"),
-        med_price=("Price_EUR", "median"),
-        max_price=("Price_EUR", "max"),
-        avg_battery=("Battery_mAh", "mean"),
-        anzahl_geraete=("Phone_ID", "count"),
-    )
-    .sort_values("avg_price", ascending=False)
-)
-print("\nKennzahlen pro Marke:\n", brand_stats)
-
-# --- E) Fehlende Werte (NaN) bereinigen ---
-df_drop = df.dropna()  # Zeilen mit NaN entfernen
-
-df_clean = df.copy()
-for col in ["Storage_GB", "RAM_GB", "Battery_mAh", "Screen_Inch", "Age_Months", "Price_EUR"]:
-    df_clean[col] = df_clean[col].fillna(df_clean[col].median())
-df_clean["Brand"] = df_clean["Brand"].fillna(df_clean["Brand"].mode()[0])
+print(df.head())       # erste 5 Zeilen
+print(df.shape)        # (Anzahl Zeilen, Anzahl Spalten)
+print(df.columns)      # Spaltennamen
+print(df.dtypes)       # Datentypen
+print(df.isnull().sum())  # fehlende Werte pro Spalte
 ```
 
----
+### Wichtige Befehle
 
-## 3. Matplotlib & Seaborn – Visualisierung
+  Befehl                                Bedeutung
+  ------------------------------------- ----------------------------------
+  `pd.read_csv("datei.csv")`            CSV laden
+  `pd.read_csv("datei.csv", sep=";")`   CSV mit Semikolon laden
+  `df.head()`                           erste 5 Zeilen
+  `df.head(10)`                         erste 10 Zeilen
+  `df.tail()`                           letzte 5 Zeilen
+  `df.shape`                            Anzahl Zeilen und Spalten
+  `df.columns.tolist()`                 Spaltennamen als Liste
+  `df.dtypes`                           Datentyp jeder Spalte
+  `df.info()`                           kompakte Übersicht
+  `df.describe()`                       Kennzahlen numerischer Spalten
+  `df.isnull().sum()`                   Anzahl fehlender Werte je Spalte
 
-**Kurz erklärt:**
-* **Matplotlib (`plt`):** Ideal für Liniendiagramme, Säulendiagramme und gestapelte Säulendiagramme (`bottom=...`). Mit `.reindex([...])` stellst du sicher, dass die Gruppen beim Stapeln in der gewünschten Reihenfolge vorliegen.
-* **Seaborn (`sns`):** Macht statistische Diagramme wie Scatterplots mit Farbgruppen (`hue`), Boxplots (für Ausreißer) und Korrelations-Heatmaps besonders übersichtlich.
+### Typische PLF-Formulierungen
 
-```python
+-   „Laden Sie den Datensatz." → `pd.read_csv(...)`
+-   „Geben Sie die ersten fünf Datensätze aus." → `df.head()`
+-   „Wie viele Zeilen und Spalten hat der Datensatz?" → `df.shape`
+-   „Prüfen Sie auf fehlende Werte." → `df.isnull().sum()`
+
+### Achtung
+
+-   Der Dateiname und der Pfad müssen stimmen.
+-   Wenn die Datei mit Semikolon getrennt ist, verwende `sep=";"`.
+-   Spaltennamen müssen exakt so geschrieben werden wie in der Datei --
+    Groß-/Kleinschreibung zählt.
+
+------------------------------------------------------------------------
+
+## 2. Pandas: Spalten, Kennzahlen und Daten auswählen
+
+### 2.1 Eine oder mehrere Spalten auswählen
+
+``` python
+# Eine Spalte -> Series
+preise = df["Price_EUR"]
+
+# Mehrere Spalten -> DataFrame
+auswahl = df[["Brand", "Price_EUR"]]
+
+# Spalte entfernen
+df_ohne_id = df.drop(columns=["Phone_ID"])
+```
+
+**Merke:** Bei einer Spalte stehen einfache eckige Klammern, bei
+mehreren Spalten doppelte eckige Klammern.
+
+### 2.2 Kennzahlen berechnen
+
+Angenommen, die Spalte `Price_EUR` enthält Smartphone-Preise:
+
+``` python
+print(df["Price_EUR"].min())     # kleinster Preis
+print(df["Price_EUR"].max())     # größter Preis
+print(df["Price_EUR"].mean())    # arithmetischer Durchschnitt
+print(df["Price_EUR"].median())  # Median
+print(df["Price_EUR"].std())     # Standardabweichung
+print(df["Price_EUR"].count())   # Anzahl nicht fehlender Werte
+print(df["Price_EUR"].sum())     # Summe
+```
+
+  -----------------------------------------------------------------------
+  Funktion                Bedeutung               Beispiel-Frage
+  ----------------------- ----------------------- -----------------------
+  `.min()`                kleinster Wert          Was ist der günstigste
+                                                  Preis?
+
+  `.max()`                größter Wert            Wie hoch ist der
+                                                  höchste Preis?
+
+  `.mean()`               Durchschnitt            Wie hoch ist der
+                                                  durchschnittliche
+                                                  Preis?
+
+  `.median()`             mittlerer Wert der      Was ist der
+                          sortierten Daten        Medianpreis?
+
+  `.std()`                Standardabweichung /    Wie stark streuen die
+                          Streuung                Preise?
+
+  `.count()`              Anzahl nicht fehlender  Wie viele gültige
+                          Werte                   Preise gibt es?
+
+  `.sum()`                Summe                   Wie hoch ist der
+                                                  Gesamtumsatz?
+  -----------------------------------------------------------------------
+
+**Median und Mean sind nicht dasselbe:** - `mean()` addiert alle Werte
+und teilt durch ihre Anzahl. - `median()` ist der mittlere Wert einer
+sortierten Liste. Bei einer geraden Anzahl wird der Mittelwert der zwei
+mittleren Werte genommen. - Der Median ist oft weniger empfindlich
+gegenüber extremen Ausreißern.
+
+### Mini-Beispiel mit Zahlen
+
+``` python
+werte = pd.Series([10, 12, 13, 15, 100])
+
+print(werte.mean())    # 30.0
+print(werte.median())  # 13.0
+```
+
+Der Ausreißer `100` zieht den Durchschnitt nach oben. Der Median bleibt
+näher an den typischen Werten.
+
+### 2.3 Häufigkeiten und Korrelation
+
+``` python
+# Wie oft kommt jede Marke vor?
+print(df["Brand"].value_counts())
+
+# Fehlende Werte als eigene Kategorie mitzählen
+print(df["Brand"].value_counts(dropna=False))
+
+# Korrelationen zwischen numerischen Spalten
+print(df.corr(numeric_only=True))
+```
+
+**Korrelation:** Werte nahe `+1` zeigen einen starken positiven linearen
+Zusammenhang, nahe `-1` einen starken negativen linearen Zusammenhang
+und nahe `0` keinen oder nur einen schwachen linearen Zusammenhang.
+Korrelation beweist keine Ursache-Wirkung-Beziehung.
+
+### Typische PLF-Formulierungen
+
+-   „Berechnen Sie den durchschnittlichen Preis." →
+    `df["Price_EUR"].mean()`
+-   „Ermitteln Sie den höchsten Akkuwert." → `df["Battery_mAh"].max()`
+-   „Wie viele Geräte pro Marke?" → `df["Brand"].value_counts()`
+-   „Untersuchen Sie die Korrelationen." → `df.corr(numeric_only=True)`
+
+------------------------------------------------------------------------
+
+## 3. Pandas: Filtern
+
+### 3.1 Eine Bedingung
+
+``` python
+# Nur Apple-Geräte
+apple = df[df["Brand"] == "Apple"]
+
+# Geräte mit mindestens 256 GB Speicher
+gross = df[df["Storage_GB"] >= 256]
+
+# Geräte unter 500 Euro
+guenstig = df[df["Price_EUR"] < 500]
+```
+
+### 3.2 Mehrere Bedingungen: UND / ODER
+
+``` python
+# UND: beide Bedingungen müssen stimmen
+ergebnis_und = df[
+    (df["Brand"] == "Apple") &
+    (df["Storage_GB"] >= 256)
+]
+
+# ODER: mindestens eine Bedingung muss stimmen
+ergebnis_oder = df[
+    (df["Brand"] == "Apple") |
+    (df["Storage_GB"] >= 256)
+]
+```
+
+**Merke:** - `&` bedeutet UND. - `|` bedeutet ODER. - Jede einzelne
+Bedingung muss in Klammern stehen. - Verwende bei Pandas nicht `and`
+oder `or` für ganze Series.
+
+### 3.3 Mehrere mögliche Werte: `isin()`
+
+``` python
+# Nur Samsung oder Xiaomi
+auswahl = df[df["Brand"].isin(["Samsung", "Xiaomi"])]
+```
+
+### 3.4 Gegenteil: `~`
+
+``` python
+# Alle Marken außer Apple
+nicht_apple = df[~df["Brand"].isin(["Apple"])]
+```
+
+### 3.5 Filtern mit `query()`
+
+``` python
+# Preis über 900 Euro und Alter höchstens 6 Monate
+teure_neue = df.query("Price_EUR > 900 and Age_Months <= 6")
+```
+
+### Typische PLF-Formulierungen
+
+  Aufgabe                        Code-Muster
+  ------------------------------ --------------------------------
+  Marke ist Apple                `df[df["Brand"] == "Apple"]`
+  Preis größer als 500           `df[df["Price_EUR"] > 500]`
+  Apple UND mindestens 256 GB    `(Bedingung1) & (Bedingung2)`
+  Apple ODER mindestens 256 GB   `(Bedingung1) \| (Bedingung2)`
+  Samsung oder Xiaomi            `.isin(["Samsung", "Xiaomi"])`
+  Nicht Apple                    `~(df["Brand"] == "Apple")`
+
+------------------------------------------------------------------------
+
+## 4. Pandas: Gruppieren und Sortieren
+
+### Wofür brauche ich `groupby()`?
+
+Wenn du Kennzahlen getrennt nach einer Kategorie berechnen möchtest --
+zum Beispiel den durchschnittlichen Preis pro Marke.
+
+### Mini-Beispiel
+
+``` python
+# Durchschnittspreis je Marke
+result = df.groupby("Brand")["Price_EUR"].mean()
+print(result)
+```
+
+### Mehrere Kennzahlen mit `agg()`
+
+``` python
+brand_stats = (
+    df.groupby("Brand", as_index=False)
+      .agg(
+          min_price=("Price_EUR", "min"),
+          avg_price=("Price_EUR", "mean"),
+          median_price=("Price_EUR", "median"),
+          max_price=("Price_EUR", "max"),
+          number_of_phones=("Phone_ID", "count")
+      )
+)
+print(brand_stats)
+```
+
+### Sortieren
+
+``` python
+# Aufsteigend: kleinster Wert zuerst
+aufsteigend = brand_stats.sort_values("avg_price")
+
+# Absteigend: größter Wert zuerst
+absteigend = brand_stats.sort_values("avg_price", ascending=False)
+```
+
+### `as_index=False` -- was bedeutet das?
+
+Damit bleibt die Gruppierungsspalte (z. B. `Brand`) eine normale Spalte
+und wird nicht zum Index. Das ist besonders praktisch, wenn du
+anschließend sortieren oder die Tabelle weiterverwenden möchtest.
+
+### Typische PLF-Formulierungen
+
+-   „Berechnen Sie den durchschnittlichen Preis pro Marke." →
+    `groupby("Brand")` und `mean()`
+-   „Ermitteln Sie Minimum, Maximum und Durchschnitt pro Kategorie." →
+    `groupby(...).agg(...)`
+-   „Sortieren Sie nach dem höchsten Durchschnittspreis." →
+    `sort_values(..., ascending=False)`
+
+------------------------------------------------------------------------
+
+## 5. Pandas: Fehlende Werte und Daten bereinigen
+
+Fehlende Werte werden häufig als `NaN` angezeigt.
+
+### 5.1 Fehlende Werte finden
+
+``` python
+print(df.isnull().sum())
+```
+
+### 5.2 Zeilen mit fehlenden Werten entfernen
+
+``` python
+# Entfernt jede Zeile, in der mindestens ein Wert fehlt
+df_drop = df.dropna()
+
+# Nur Zeilen entfernen, bei denen bestimmte Spalten fehlen
+df_drop = df.dropna(subset=["Brand", "Price_EUR"])
+```
+
+### 5.3 Fehlende numerische Werte ersetzen
+
+``` python
+df_clean = df.copy()
+
+df_clean["Price_EUR"] = df_clean["Price_EUR"].fillna(
+    df_clean["Price_EUR"].median()
+)
+```
+
+### 5.4 Fehlende kategorische Werte ersetzen
+
+``` python
+df_clean["Brand"] = df_clean["Brand"].fillna(
+    df_clean["Brand"].mode()[0]
+)
+```
+
+`mode()` liefert den häufigsten Wert. `[0]` nimmt den ersten häufigsten
+Wert.
+
+### Mehrere Spalten in einer Schleife auffüllen
+
+``` python
+numeric_cols = [
+    "Storage_GB", "RAM_GB", "Battery_mAh",
+    "Screen_Inch", "Age_Months", "Price_EUR"
+]
+
+df_clean = df.copy()
+
+for col in numeric_cols:
+    df_clean[col] = df_clean[col].fillna(df_clean[col].median())
+```
+
+### Wann nehme ich was?
+
+-   `dropna()`: wenn das Entfernen der betroffenen Zeilen vertretbar
+    ist.
+-   `median()`: häufig eine gute Wahl für numerische Daten, besonders
+    bei Ausreißern.
+-   `mean()`: sinnvoll, wenn die Daten ungefähr symmetrisch verteilt
+    sind.
+-   `mode()`: für Kategorien und Textwerte.
+
+**Wichtig für Machine Learning:** Wenn du Imputation als Teil eines
+ML-Modells verwendest, lerne die Ersatzwerte nur aus den Trainingsdaten.
+Siehe Kapitel 8.
+
+------------------------------------------------------------------------
+
+## 6. Matplotlib und Seaborn
+
+### Vorbereitung
+
+``` python
 import matplotlib.pyplot as plt
-import pandas as pd
 import seaborn as sns
 
-df = pd.read_csv("smartphones_sales.csv").dropna(subset=["Brand", "Price_EUR", "Battery_mAh", "Storage_GB"])
 sns.set_style("whitegrid")
+```
 
-# 1. Liniendiagramm (Matplotlib)
+Bei Diagrammen helfen diese Befehle fast immer:
+
+``` python
+plt.figure(figsize=(7, 4))
+plt.title("Titel")
+plt.xlabel("X-Achse")
+plt.ylabel("Y-Achse")
+plt.tight_layout()
+plt.show()
+```
+
+### 6.1 Liniendiagramm -- `plt.plot()`
+
+**Wann?** Für Verläufe und Entwicklungen, beispielsweise Preis nach
+Alter.
+
+``` python
 avg_price_age = df.groupby("Age_Months")["Price_EUR"].mean()
+
 plt.figure(figsize=(7, 4))
 plt.plot(avg_price_age.index, avg_price_age.values, marker="o")
-plt.title("Durchschnittspreis nach Alter in Monaten")
+plt.title("Durchschnittspreis nach Alter")
 plt.xlabel("Alter (Monate)")
 plt.ylabel("Durchschnittspreis (EUR)")
 plt.grid(True)
 plt.tight_layout()
 plt.show()
+```
 
-# 2. Säulendiagramm / Barplot (Matplotlib)
-avg_price_brand = df.groupby("Brand")["Price_EUR"].mean().sort_values(ascending=False)
+### 6.2 Säulendiagramm -- `plt.bar()`
+
+**Wann?** Zum Vergleichen von Kategorien.
+
+``` python
+avg_price_brand = df.groupby("Brand")["Price_EUR"].mean()
+
 plt.figure(figsize=(7, 4))
 plt.bar(avg_price_brand.index, avg_price_brand.values)
-plt.title("Durchschnittlicher Verkaufspreis pro Marke")
-plt.xlabel("Brand")
-plt.ylabel("Durchschnittlicher Price_EUR")
+plt.title("Durchschnittspreis pro Marke")
+plt.xlabel("Marke")
+plt.ylabel("Durchschnittspreis (EUR)")
 plt.tight_layout()
 plt.show()
+```
 
-# 3. Gestapeltes Säulendiagramm (Stacked Bar)
-marken = ["Samsung", "Xiaomi"]
-avg_bat = df[df["Brand"].isin(marken)].groupby("Brand")["Battery_mAh"].mean().reindex(marken)
+### 6.3 Gestapeltes Säulendiagramm -- `bottom=`
 
-plt.figure(figsize=(6, 5))
-plt.bar("Samsung & Xiaomi", avg_bat["Samsung"], label="Samsung")
-plt.bar(
-    "Samsung & Xiaomi",
-    avg_bat["Xiaomi"],
-    bottom=avg_bat["Samsung"],  # stapelt den zweiten Balken auf den ersten
-    label="Xiaomi",
-)
-plt.title("Gestapeltes Säulendiagramm: Ø Battery_mAh")
-plt.ylabel("Durchschnittliche Battery_mAh")
+**Wann?** Wenn Teile eines Gesamtwerts aufeinander gestapelt werden
+sollen. Die Werte sollten inhaltlich addierbare Größen sein, zum
+Beispiel Verkäufe verschiedener Produktgruppen.
+
+``` python
+kategorien = ["Q1", "Q2", "Q3"]
+apple = [10, 15, 12]
+samsung = [8, 11, 14]
+
+plt.figure(figsize=(7, 4))
+plt.bar(kategorien, apple, label="Apple")
+plt.bar(kategorien, samsung, bottom=apple, label="Samsung")
+plt.title("Verkäufe pro Quartal")
+plt.xlabel("Quartal")
+plt.ylabel("Verkäufe")
 plt.legend()
 plt.tight_layout()
 plt.show()
+```
 
-# 4. Scatterplot (Punktewolke mit Farbtrennung nach Kategorie)
+**Achtung:** Zwei Durchschnittswerte einfach übereinanderzustapeln ist
+oft fachlich irreführend. Ein gestapeltes Diagramm ist vor allem dann
+sinnvoll, wenn die Werte Bestandteile eines gemeinsamen Ganzen sind.
+
+### 6.4 Scatterplot -- `sns.scatterplot()`
+
+**Wann?** Um den Zusammenhang zwischen zwei numerischen Variablen zu
+untersuchen.
+
+``` python
 plt.figure(figsize=(7, 5))
 sns.scatterplot(data=df, x="Storage_GB", y="Price_EUR", hue="Brand")
-plt.title("Storage_GB vs. Price_EUR nach Brand")
-plt.xlabel("Storage_GB")
-plt.ylabel("Price_EUR")
+plt.title("Speicher und Preis nach Marke")
+plt.xlabel("Speicher (GB)")
+plt.ylabel("Preis (EUR)")
 plt.tight_layout()
 plt.show()
+```
 
-# 5. Boxplot (Median, Quartile, Ausreißer)
+-   Jeder Punkt steht für eine Beobachtung.
+-   `x` bestimmt die horizontale Achse.
+-   `y` bestimmt die vertikale Achse.
+-   `hue` färbt die Punkte nach einer Kategorie.
+
+### 6.5 Boxplot -- `sns.boxplot()`
+
+**Wann?** Zum Vergleichen von Verteilungen und zum Erkennen möglicher
+Ausreißer.
+
+``` python
 plt.figure(figsize=(7, 4))
 sns.boxplot(data=df, x="Brand", y="Price_EUR")
-plt.title("Preisverteilung & Ausreißer nach Marke")
+plt.title("Preisverteilung pro Marke")
+plt.xlabel("Marke")
+plt.ylabel("Preis (EUR)")
 plt.tight_layout()
 plt.show()
+```
 
-# 6. Korrelations-Heatmap
+### 6.6 Heatmap -- `sns.heatmap()`
+
+**Wann?** Um eine Korrelationsmatrix übersichtlich darzustellen.
+
+``` python
+corr = df[
+    ["Storage_GB", "RAM_GB", "Battery_mAh", "Age_Months", "Price_EUR"]
+].corr()
+
 plt.figure(figsize=(7, 5))
-corr = df[["Storage_GB", "RAM_GB", "Battery_mAh", "Age_Months", "Price_EUR"]].corr()
 sns.heatmap(corr, annot=True, cmap="coolwarm", fmt=".2f")
 plt.title("Korrelationsmatrix")
 plt.tight_layout()
 plt.show()
 ```
 
----
+### Diagramm schnell erkennen
 
-## 4. Preprocessing – Encoding, Scaling & Missing Values
+  Aufgabenwort                          Diagramm
+  ------------------------------------- ----------------------------
+  Entwicklung / Verlauf                 Liniendiagramm
+  Vergleich von Kategorien              Säulendiagramm
+  Anteile gestapelt darstellen          Gestapeltes Säulendiagramm
+  Zusammenhang zweier Zahlenvariablen   Scatterplot
+  Verteilung / Ausreißer vergleichen    Boxplot
+  Korrelationen                         Heatmap
 
-**Kurz erklärt:**
-* **Encoding (Text zu Zahlen):** Machine-Learning-Modelle können nur mit Zahlen rechnen.
-  * **Nominal (keine Rangfolge, z. B. `Brand`, `Species`):** One-Hot-Encoding mit `pd.get_dummies(..., columns=[...], dtype=int)`.
-  * **Ordinal (feste Rangfolge, z. B. `Low < Medium < High`):** Mapping-Dictionary mit `.map({...})`.
-* **Imputation & Scaling (ohne Data Leakage):** `SimpleImputer`, `StandardScaler`, `MinMaxScaler` oder `QuantileTransformer` dürfen immer **erst nach `train_test_split`** und **nur auf `X_train`** mit `.fit_transform()` angepasst werden. Auf `X_test` wird ausschließlich `.transform()` aufgerufen!
+------------------------------------------------------------------------
 
-```python
-import pandas as pd
-from sklearn.impute import SimpleImputer
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import MinMaxScaler, QuantileTransformer, StandardScaler
+## 7. Preprocessing: Encoding
 
-# 1. ENCODING
-# A) Nominal (keine natürliche Reihenfolge -> One-Hot-Encoding)
-df_ohe = pd.get_dummies(df, columns=["Brand"], drop_first=False, dtype=int)
+Machine-Learning-Modelle benötigen numerische Eingaben. Textkategorien
+müssen daher in Zahlen umgewandelt werden.
 
-# B) Ordinal (mit natürlicher Reihenfolge -> Mapping)
-size_map = {"Small": 1, "Medium": 2, "Large": 3}
-# df["Size_num"] = df["Size"].map(size_map)
+### 7.1 Nominale Kategorien: One-Hot-Encoding
 
-# 2. TRAIN-TEST-SPLIT (vor Imputation & Scaling!)
-X = df_ohe[["Storage_GB", "RAM_GB", "Battery_mAh", "Age_Months"]]
-y = df_ohe["Price_EUR"]
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)
+Nominal bedeutet: Es gibt keine natürliche Reihenfolge. Beispiele:
+Marke, Stadt oder Tierart.
 
-# 3. IMPUTATION (fehlende Werte auffüllen – nur auf X_train fitten!)
-imputer = SimpleImputer(strategy="median")  # Optionen: 'mean', 'median', 'most_frequent'
-X_train_imp = pd.DataFrame(imputer.fit_transform(X_train), columns=X_train.columns, index=X_train.index)
-X_test_imp = pd.DataFrame(imputer.transform(X_test), columns=X_test.columns, index=X_test.index)
-
-# 4. SCALING (Zahlen auf einheitlichen Maßstab bringen – nur auf X_train fitten!)
-# StandardScaler: Mittelwert = 0, Standardabweichung = 1
-scaler = StandardScaler()
-scaler.set_output(transform="pandas")
-X_train_std = scaler.fit_transform(X_train_imp)
-X_test_std = scaler.transform(X_test_imp)
-
-# Alternative Scaler:
-# mm_scaler = MinMaxScaler()               # skaliert auf [0, 1]
-# qt_scaler = QuantileTransformer(...)     # robust gegenüber Ausreißern
+``` python
+df_ohe = pd.get_dummies(
+    df,
+    columns=["Brand"],
+    drop_first=False,
+    dtype=int
+)
 ```
 
----
+Aus einer Spalte `Brand` mit Apple, Samsung und Xiaomi werden
+beispielsweise:
 
-## 5. Lineare Regression & Evaluation (Prognose & Metriken)
+    Brand_Apple   Brand_Samsung   Brand_Xiaomi
+  ------------- --------------- --------------
+              1               0              0
+              0               1              0
+              0               0              1
 
-**Kurz erklärt:**
-* **Modell:** `LinearRegression()` sucht eine Gerade/Hyperebene, die den Abstand zwischen echten Werten (`y`) und Vorhersagen (`y_pred`) minimiert.
-* **Koeffizienten (`model.coef_`):** Zeigen, um wie viel sich `y` verändert, wenn das jeweilige Feature um `1` steigt (alle anderen Features bleiben gleich). Ein negativer Koeffizient bedeutet: steigt das Feature, sinkt die Zielgröße.
-* **Metriken:**
-  * **$R^2$ (Bestimmtheitsmaß):** Anteil der erklärten Streuung (`1.0` = perfekt, `0.0` = so gut wie der Mittelwert).
-  * **MAE:** Durchschnittlicher absoluter Fehler in der Original-Einheit.
-  * **MSE:** Durchschnittlicher quadratischer Fehler (bestraft große Fehler stark).
-  * **RMSE:** Wurzel aus MSE, wieder in der Original-Einheit (reagiert stärker auf Ausreißer als MAE).
-* **Einzelprognose:** Die neue Zeile für `.predict(...)` muss exakt dieselben Spalten in derselben Reihenfolge wie `X` besitzen!
+Mini-Beispiel:
 
-```python
-import matplotlib.pyplot as plt
-import pandas as pd
-import seaborn as sns
-from sklearn.linear_model import LinearRegression
-from sklearn.metrics import (
-    mean_absolute_error,
-    mean_squared_error,
-    r2_score,
-    root_mean_squared_error,
-)
+``` python
+demo = pd.DataFrame({"Brand": ["Apple", "Samsung", "Apple"]})
+print(pd.get_dummies(demo, columns=["Brand"], dtype=int))
+```
+
+### 7.2 Ordinale Kategorien: Mapping
+
+Ordinal bedeutet: Es gibt eine sinnvolle Reihenfolge.
+
+``` python
+size_map = {
+    "Small": 1,
+    "Medium": 2,
+    "Large": 3
+}
+
+df["Size_num"] = df["Size"].map(size_map)
+```
+
+**Achtung:** Verwende ordinales Mapping nur, wenn die Reihenfolge
+fachlich wirklich existiert. Eine Marke wie Apple, Samsung oder Xiaomi
+hat keine natürliche Rangfolge.
+
+### 7.3 `drop_first=True` oder `False`?
+
+``` python
+# Alle Kategorien als Dummy-Spalten
+X = pd.get_dummies(df, columns=["Brand"], drop_first=False, dtype=int)
+
+# Eine Kategorie als Referenz weglassen
+X = pd.get_dummies(df, columns=["Brand"], drop_first=True, dtype=int)
+```
+
+-   `drop_first=False`: Für jede Kategorie entsteht eine Spalte.
+-   `drop_first=True`: Eine Kategorie wird ausgelassen und dient als
+    Referenzkategorie.
+-   Bei linearer Regression mit Intercept wird häufig `drop_first=True`
+    verwendet, um perfekte lineare Abhängigkeit zwischen allen
+    Dummy-Spalten und dem Intercept zu vermeiden.
+-   Folge immer der konkreten Vorgabe in der Aufgabe.
+
+------------------------------------------------------------------------
+
+## 8. Preprocessing: Train-Test-Split, Imputation und Scaling
+
+### 8.1 Features und Target trennen
+
+-   `X` = Eingabedaten / Features, mit denen das Modell lernt.
+-   `y` = Zielvariable / Target, die vorhergesagt werden soll.
+
+``` python
+X = df[["Storage_GB", "RAM_GB", "Battery_mAh"]]
+y = df["Price_EUR"]
+```
+
+### 8.2 Train-Test-Split
+
+``` python
 from sklearn.model_selection import train_test_split
 
-# 1. Daten vorbereiten (NaNs entfernen & kategoriale Spalten enkodieren)
-features = ["Brand", "Storage_GB", "RAM_GB", "Battery_mAh", "Age_Months"]
-target = "Price_EUR"
-df_clean = df.dropna(subset=features + [target]).copy()
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y,
+    test_size=0.25,
+    random_state=42
+)
+```
 
-X = pd.get_dummies(df_clean[features], columns=["Brand"], drop_first=False, dtype=int)
-y = df_clean[target]
+-   `test_size=0.25`: 25 % Testdaten und 75 % Trainingsdaten.
+-   `random_state=42`: sorgt dafür, dass die Aufteilung bei erneutem
+    Ausführen gleich bleibt.
+-   Verwende die Werte, die in der Aufgabenstellung verlangt werden.
 
-# 2. Train-Test-Split
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)
+### 8.3 Imputation mit `SimpleImputer`
 
-# 3. Modell trainieren & Vorhersagen berechnen
+Fehlende Werte auffüllen. Der Imputer wird nur auf den Trainingsdaten
+angepasst.
+
+``` python
+from sklearn.impute import SimpleImputer
+
+imputer = SimpleImputer(strategy="median")
+
+X_train_imp = pd.DataFrame(
+    imputer.fit_transform(X_train),
+    columns=X_train.columns,
+    index=X_train.index
+)
+
+X_test_imp = pd.DataFrame(
+    imputer.transform(X_test),
+    columns=X_test.columns,
+    index=X_test.index
+)
+```
+
+Strategien: - `"mean"`: Durchschnitt - `"median"`: Median -
+`"most_frequent"`: häufigster Wert
+
+### 8.4 Scaling mit `StandardScaler`
+
+``` python
+from sklearn.preprocessing import StandardScaler
+
+scaler = StandardScaler()
+
+X_train_std = pd.DataFrame(
+    scaler.fit_transform(X_train_imp),
+    columns=X_train_imp.columns,
+    index=X_train_imp.index
+)
+
+X_test_std = pd.DataFrame(
+    scaler.transform(X_test_imp),
+    columns=X_test_imp.columns,
+    index=X_test_imp.index
+)
+```
+
+`StandardScaler` standardisiert jede Spalte ungefähr auf Mittelwert 0
+und Standardabweichung 1.
+
+### 8.5 Weitere Scaler
+
+``` python
+from sklearn.preprocessing import MinMaxScaler, QuantileTransformer
+
+minmax = MinMaxScaler()  # skaliert Werte typischerweise in den Bereich [0, 1]
+quantile = QuantileTransformer()  # transformiert die Verteilung anhand von Quantilen
+```
+
+**Wichtig: Data Leakage vermeiden!**
+
+Die korrekte Reihenfolge ist:
+
+1.  Features und Target trennen.
+2.  Daten in Train und Test teilen.
+3.  Imputer nur auf `X_train` fitten.
+4.  Mit dem trainierten Imputer `X_train` und `X_test` transformieren.
+5.  Scaler nur auf den Trainingsdaten fitten.
+6.  Mit dem trainierten Scaler die Testdaten transformieren.
+
+`fit_transform()` auf Trainingsdaten, `transform()` auf Testdaten. So
+gelangen Informationen aus dem Testdatensatz nicht in das Training.
+
+------------------------------------------------------------------------
+
+## 9. Lineare Regression
+
+### Wofür?
+
+Mit linearer Regression wird eine numerische Zielgröße vorhergesagt,
+beispielsweise ein Preis anhand von Speicher, RAM, Akku und Alter.
+
+### Mini-Beispiel
+
+``` python
+from sklearn.linear_model import LinearRegression
+
 model = LinearRegression()
 model.fit(X_train, y_train)
 
+y_pred = model.predict(X_test)
+```
+
+-   `fit()` trainiert das Modell.
+-   `predict()` erstellt Vorhersagen.
+-   `X_train` enthält die Eingabedaten.
+-   `y_train` enthält die richtigen Zielwerte.
+
+### Koeffizienten und Intercept
+
+``` python
+print("Intercept:", model.intercept_)
+
+for name, coef in zip(X_train.columns, model.coef_):
+    print(name, coef)
+```
+
+-   `intercept_`: Achsenabschnitt.
+-   `coef_`: Koeffizient jeder Eingabevariable.
+-   Ein positiver Koeffizient bedeutet: Bei einem Anstieg des Features
+    steigt die Vorhersage -- bei sonst gleichen Features.
+-   Ein negativer Koeffizient bedeutet: Bei einem Anstieg des Features
+    sinkt die Vorhersage -- bei sonst gleichen Features.
+
+**Beispiel:** Ein Koeffizient von `-7.3` bei `Age_Months` bedeutet: Ein
+zusätzlicher Monat ist im Modell mit ungefähr 7,30 € weniger
+vorhergesagtem Preis verbunden, wenn die anderen Features gleich
+bleiben.
+
+Das ist eine Interpretation des Modells und nicht automatisch ein Beweis
+für einen kausalen Effekt.
+
+------------------------------------------------------------------------
+
+## 10. Evaluation und Interpretation
+
+Nach dem Training prüfst du, wie gut die Vorhersagen sind.
+
+``` python
+from sklearn.metrics import (
+    r2_score,
+    mean_absolute_error,
+    mean_squared_error,
+    root_mean_squared_error
+)
+
+r2 = r2_score(y_test, y_pred)
+mae = mean_absolute_error(y_test, y_pred)
+mse = mean_squared_error(y_test, y_pred)
+rmse = root_mean_squared_error(y_test, y_pred)
+
+print("R²:", r2)
+print("MAE:", mae)
+print("MSE:", mse)
+print("RMSE:", rmse)
+```
+
+### Was bedeuten die Metriken?
+
+  -----------------------------------------------------------------------
+  Metrik                  Bedeutung               Interpretation
+  ----------------------- ----------------------- -----------------------
+  `R²`                    Anteil der erklärten    1 = perfekt; 0 = nicht
+                          Streuung                besser als die
+                                                  Mittelwert-Baseline
+
+  `MAE`                   mittlerer absoluter     durchschnittliche
+                          Fehler                  Fehlergröße in der
+                                                  Einheit von `y`
+
+  `MSE`                   mittlerer quadratischer große Fehler werden
+                          Fehler                  besonders stark
+                                                  bestraft
+
+  `RMSE`                  Wurzel aus MSE          Fehler in der
+                                                  Originaleinheit;
+                                                  reagiert stärker auf
+                                                  große Fehler
+  -----------------------------------------------------------------------
+
+**Beispiel:** Wenn `MAE = 35` bei einer Preisprognose in Euro ist, liegt
+der durchschnittliche absolute Prognosefehler bei ungefähr 35 €.
+
+Ein negatives `R²` ist möglich: Dann ist das Modell auf diesen Testdaten
+schlechter als eine Vorhersage, die immer den Mittelwert der
+Trainings-Zielwerte verwendet.
+
+### Train- und Test-R² vergleichen
+
+``` python
 y_train_pred = model.predict(X_train)
 y_test_pred = model.predict(X_test)
 
-# 4. Metriken berechnen
-r2_test = r2_score(y_test, y_test_pred)
-mae_test = mean_absolute_error(y_test, y_test_pred)
-mse_test = mean_squared_error(y_test, y_test_pred)
-rmse_test = root_mean_squared_error(y_test, y_test_pred)
+print("Train R²:", r2_score(y_train, y_train_pred))
+print("Test R²:", r2_score(y_test, y_test_pred))
+```
 
-n_test, k = X_test.shape
-adj_r2_test = 1 - (1 - r2_test) * (n_test - 1) / (n_test - k - 1)
+-   Train-R² sehr hoch, Test-R² deutlich niedriger: mögliches
+    Overfitting.
+-   Beide niedrig: Modell erklärt die Zielvariable nur schlecht.
+-   Beide ähnlich und gut: Modell generalisiert möglicherweise besser.
 
-print(f"Train R²: {r2_score(y_train, y_train_pred):.4f} | Test R²: {r2_test:.4f} | Adj R²: {adj_r2_test:.4f}")
-print(f"Test MAE: {mae_test:.2f} | MSE: {mse_test:.2f} | RMSE: {rmse_test:.2f}")
+### Adjusted R² (korrigiertes Bestimmtheitsmaß)
 
-print("\nIntercept (Achsenabschnitt):", round(model.intercept_, 4))
-print("Koeffizienten:")
-for col, coef in zip(X.columns, model.coef_):
-    print(f"  {col}: {coef:.4f}")
+``` python
+n = X_test.shape[0]  # Anzahl Testbeobachtungen
+k = X_test.shape[1]  # Anzahl Features
 
-# 5. Einzelprognose für neuen Datensatz (exakt gleiche Spalten wie X!)
-neu = pd.DataFrame(0, index=[0], columns=X.columns)
-neu["Storage_GB"] = 256
-neu["RAM_GB"] = 8
-neu["Battery_mAh"] = 4500
-neu["Age_Months"] = 2
-if "Brand_Samsung" in neu.columns:
-    neu["Brand_Samsung"] = 1
+if n > k + 1:
+    adjusted_r2 = 1 - (1 - r2) * (n - 1) / (n - k - 1)
+    print("Adjusted R²:", adjusted_r2)
+```
 
-print("Prognostizierter Wert:", round(model.predict(neu)[0], 2))
+Adjusted R² berücksichtigt die Anzahl der Features. Die Formel ist nur
+sinnvoll, wenn `n > k + 1`. In vielen PLF-Aufgaben reicht das normale
+`R²`, sofern nicht ausdrücklich Adjusted R² verlangt wird.
 
-# 6. Residual Plot (sollte zufällig um 0 streuen)
-residuals = y_test - y_test_pred
+### Residual Plot
+
+Residuum = tatsächlicher Wert minus vorhergesagter Wert.
+
+``` python
+residuals = y_test - y_pred
+
 plt.figure(figsize=(6, 4))
-plt.scatter(y_test_pred, residuals)
+plt.scatter(y_pred, residuals)
 plt.axhline(0, color="red", linestyle="--")
 plt.title("Residual Plot")
 plt.xlabel("Vorhergesagte Werte")
-plt.ylabel("Residuen (Ist - Vorhersage)")
+plt.ylabel("Residuen")
 plt.tight_layout()
 plt.show()
 ```
 
----
+Idealerweise streuen die Punkte ohne klares Muster um die Nulllinie. Ein
+deutliches Muster kann auf Probleme des Modells hindeuten.
 
-## 6. Komplette Beispiele & Probe-PLFs
+------------------------------------------------------------------------
 
-### Beispiel A (2. Komplettbeispiel): Auto-Marktanalyse & Preisprognose (`cars_df`)
+## 11. Einzelne Prognose für neue Daten
 
-```python
+Eine neue Beobachtung muss dieselben Features und dieselbe
+Spaltenreihenfolge wie beim Training haben.
+
+### Mini-Beispiel mit numerischen Features
+
+``` python
+neues_auto = pd.DataFrame(
+    [[30000, 150]],
+    columns=["Mileage_km", "Horsepower"]
+)
+
+preis = model.predict(neues_auto)
+print(preis[0])
+```
+
+### Beispiel mit One-Hot-Encoding
+
+Wenn das Modell mit One-Hot-Spalten trainiert wurde, müssen diese auch
+bei der neuen Beobachtung vorhanden sein:
+
+``` python
+neues_phone = pd.DataFrame(0, index=[0], columns=X.columns)
+
+neues_phone["Storage_GB"] = 256
+neues_phone["RAM_GB"] = 8
+neues_phone["Battery_mAh"] = 4500
+neues_phone["Age_Months"] = 2
+
+if "Brand_Samsung" in neues_phone.columns:
+    neues_phone["Brand_Samsung"] = 1
+
+prognose = model.predict(neues_phone)
+print(prognose[0])
+```
+
+**Wichtig:** Wenn beim Training Imputation und Scaling verwendet wurden,
+muss die neue Beobachtung ebenfalls mit genau demselben trainierten
+Imputer und Scaler transformiert werden -- und zwar in derselben
+Reihenfolge wie beim Training.
+
+------------------------------------------------------------------------
+
+# 12. Komplettbeispiel 1: Smartphone-Analyse und Preisprognose
+
+**Datei:** `smartphones_sales.csv`
+
+**Angenommene Spalten:** `Phone_ID`, `Brand`, `Storage_GB`, `RAM_GB`,
+`Battery_mAh`, `Age_Months`, `Price_EUR`.
+
+Das Beispiel zeigt Datenimport, Überblick, Kennzahlen, Filter,
+Gruppierung, Diagramme, Encoding, Train-Test-Split, Regression und
+Evaluation.
+
+``` python
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import (
+    r2_score,
+    mean_absolute_error,
+    root_mean_squared_error
+)
+
+# ==================================================
+# 1. DATEN LADEN UND ÜBERBLICK
+# ==================================================
+
+df = pd.read_csv("smartphones_sales.csv")
+
+print(df.head())
+print(df.shape)
+print(df.dtypes)
+print(df.isnull().sum())
+
+# ==================================================
+# 2. KENNZAHLEN
+# ==================================================
+
+print("Höchster Preis:", df["Price_EUR"].max())
+print("Durchschnittspreis:", df["Price_EUR"].mean())
+print("Medianpreis:", df["Price_EUR"].median())
+print("Durchschnittlicher Akku:", df["Battery_mAh"].mean())
+print("Anzahl Geräte:", df["Phone_ID"].count())
+
+# ==================================================
+# 3. FILTERN
+# Apple ODER mindestens 256 GB Speicher
+# ==================================================
+
+df_filtered = df[
+    (df["Brand"] == "Apple") |
+    (df["Storage_GB"] >= 256)
+]
+
+print(df_filtered.head())
+
+# ==================================================
+# 4. GRUPPIEREN
+# ==================================================
+
+brand_stats = (
+    df_filtered.groupby("Brand", as_index=False)
+    .agg(
+        avg_price=("Price_EUR", "mean"),
+        max_price=("Price_EUR", "max"),
+        avg_ram=("RAM_GB", "mean"),
+        number_of_phones=("Phone_ID", "count")
+    )
+    .sort_values("avg_price", ascending=False)
+)
+
+print(brand_stats)
+
+# ==================================================
+# 5. VISUALISIERUNG
+# ==================================================
+
+sns.set_style("whitegrid")
+
+# Barplot: Durchschnittspreis pro Marke
+avg_price = df.groupby("Brand")["Price_EUR"].mean()
+
+plt.figure(figsize=(7, 4))
+plt.bar(avg_price.index, avg_price.values)
+plt.title("Durchschnittspreis pro Marke")
+plt.xlabel("Marke")
+plt.ylabel("Preis (EUR)")
+plt.tight_layout()
+plt.show()
+
+# Scatterplot: Speicher gegen Preis
+plt.figure(figsize=(7, 5))
+sns.scatterplot(
+    data=df,
+    x="Storage_GB",
+    y="Price_EUR",
+    hue="Brand"
+)
+plt.title("Speicher gegen Preis")
+plt.xlabel("Speicher (GB)")
+plt.ylabel("Preis (EUR)")
+plt.tight_layout()
+plt.show()
+
+# ==================================================
+# 6. DATEN FÜR REGRESSION VORBEREITEN
+# ==================================================
+
+features = [
+    "Brand",
+    "Storage_GB",
+    "RAM_GB",
+    "Battery_mAh",
+    "Age_Months"
+]
+target = "Price_EUR"
+
+# Für dieses einfache Beispiel werden Zeilen mit fehlenden
+# Werten in den benötigten Spalten entfernt.
+df_model = df.dropna(subset=features + [target]).copy()
+
+# Brand in Dummy-Spalten umwandeln
+X = pd.get_dummies(
+    df_model[features],
+    columns=["Brand"],
+    drop_first=True,
+    dtype=int
+)
+
+y = df_model[target]
+
+# ==================================================
+# 7. TRAIN-TEST-SPLIT
+# ==================================================
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.25,
+    random_state=42
+)
+
+# ==================================================
+# 8. MODELL TRAINIEREN
+# ==================================================
+
+model = LinearRegression()
+model.fit(X_train, y_train)
+
+# Vorhersagen
+y_train_pred = model.predict(X_train)
+y_test_pred = model.predict(X_test)
+
+# ==================================================
+# 9. EVALUATION
+# ==================================================
+
+print("Train R²:", r2_score(y_train, y_train_pred))
+print("Test R²:", r2_score(y_test, y_test_pred))
+print("MAE:", mean_absolute_error(y_test, y_test_pred))
+print("RMSE:", root_mean_squared_error(y_test, y_test_pred))
+
+# Koeffizienten
+print("Intercept:", model.intercept_)
+
+for name, coef in zip(X.columns, model.coef_):
+    print(name, round(coef, 3))
+
+# ==================================================
+# 10. NEUES SMARTPHONE VORHERSAGEN
+# ==================================================
+
+new_phone = pd.DataFrame(0, index=[0], columns=X.columns)
+
+new_phone["Storage_GB"] = 256
+new_phone["RAM_GB"] = 8
+new_phone["Battery_mAh"] = 4500
+new_phone["Age_Months"] = 2
+
+# Bei drop_first=True ist die weggelassene Marke
+# die Referenzkategorie. Für Samsung setzen wir
+# die entsprechende Dummy-Spalte auf 1, falls vorhanden.
+if "Brand_Samsung" in new_phone.columns:
+    new_phone["Brand_Samsung"] = 1
+
+predicted_price = model.predict(new_phone)[0]
+
+print("Prognostizierter Preis:", round(predicted_price, 2), "EUR")
+```
+
+### Wie erkläre ich das Ergebnis in einer PLF?
+
+Beispiel für eine Interpretation -- Zahlen durch deine tatsächliche
+Ausgabe ersetzen:
+
+-   **R²:** Ein R² von 0,90 bedeutet, dass das Modell auf den
+    betrachteten Testdaten 90 % der Streuung der Zielvariable erklärt.
+-   **MAE:** Ein MAE von 40 € bedeutet, dass die Vorhersagen im
+    Durchschnitt absolut ungefähr 40 € vom tatsächlichen Preis
+    abweichen.
+-   **Koeffizient Alter:** Ein negativer Koeffizient bedeutet, dass ein
+    höheres Gerätealter bei gleichbleibenden anderen Features mit einem
+    niedrigeren vorhergesagten Preis verbunden ist.
+
+------------------------------------------------------------------------
+
+# 13. Komplettbeispiel 2: Auto-Analyse und Preisprognose
+
+Hier wird ein kleiner Beispieldatensatz direkt mit Pandas erstellt.
+Dadurch kann der Code auch ohne externe CSV-Datei nachvollzogen werden.
+
+``` python
 import pandas as pd
 from sklearn.linear_model import LinearRegression
-from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 from sklearn.model_selection import train_test_split
+from sklearn.metrics import (
+    r2_score,
+    mean_absolute_error,
+    root_mean_squared_error
+)
 
-# 1. Daten erstellen / laden
+# ==================================================
+# 1. DATEN ERSTELLEN
+# ==================================================
+
 cars_df = pd.DataFrame({
     "Car_ID": [101, 102, 103, 104, 105, 106, 107, 108],
     "Brand": ["VW", "BMW", "Toyota", "VW", "Audi", "Toyota", "BMW", "Audi"],
     "Year": [2021, 2019, 2023, 2018, 2022, 2020, 2022, 2017],
     "Mileage_km": [28000, 74000, 12000, 95000, 35000, 52000, 22000, 110000],
     "Horsepower": [150, 245, 122, 115, 190, 140, 280, 177],
-    "Price_EUR": [24500, 31000, 22800, 14900, 34200, 19500, 41500, 16800],
+    "Price_EUR": [24500, 31000, 22800, 14900, 34200, 19500, 41500, 16800]
 })
 
-# 2. Sinnvolle Kennzahlen berechnen
-min_mileage = cars_df["Mileage_km"].min()        # niedrigster Kilometerstand
-max_mileage = cars_df["Mileage_km"].max()        # höchster Kilometerstand
-avg_hp = cars_df["Horsepower"].mean()            # durchschnittliche Leistung (PS)
-med_car_price = cars_df["Price_EUR"].median()    # Median-Preis (€)
-total_cars = cars_df["Car_ID"].count()           # Gesamtanzahl Fahrzeuge
+print(cars_df.head())
 
-print(f"Kilometerstand: Min={min_mileage} km, Max={max_mileage} km")
-print(f"Ø Leistung: {avg_hp:.1f} PS | Median-Preis: {med_car_price:.0f} € | Anzahl: {total_cars}")
+# ==================================================
+# 2. KENNZAHLEN
+# ==================================================
 
-# 3. Filtern & Gruppieren: Autos mit >= 150 PS ODER < 30.000 km
-filtered_cars = cars_df[(cars_df["Horsepower"] >= 150) | (cars_df["Mileage_km"] < 30000)]
+print("Niedrigster Kilometerstand:", cars_df["Mileage_km"].min())
+print("Höchster Kilometerstand:", cars_df["Mileage_km"].max())
+print("Durchschnittliche PS:", cars_df["Horsepower"].mean())
+print("Medianpreis:", cars_df["Price_EUR"].median())
+print("Anzahl Autos:", cars_df["Car_ID"].count())
 
-cars_summary = (
+# ==================================================
+# 3. FILTERN
+# Autos mit mindestens 150 PS ODER weniger als 30.000 km
+# ==================================================
+
+filtered_cars = cars_df[
+    (cars_df["Horsepower"] >= 150) |
+    (cars_df["Mileage_km"] < 30000)
+]
+
+print(filtered_cars)
+
+# ==================================================
+# 4. GRUPPIEREN
+# ==================================================
+
+brand_summary = (
     filtered_cars.groupby("Brand", as_index=False)
     .agg(
-        min_preis=("Price_EUR", "min"),
-        avg_preis=("Price_EUR", "mean"),
-        max_preis=("Price_EUR", "max"),
-        avg_km=("Mileage_km", "mean"),
-        anzahl=("Car_ID", "count"),
-    )
-    .sort_values("avg_preis", ascending=False)
-)
-print("\nGefilterte Auto-Auswertung nach Marke:\n", cars_summary)
-
-# 4. Lineare Regression: Preis anhand von Brand, Mileage_km und Horsepower vorhersagen
-X_cars = pd.get_dummies(
-    cars_df[["Brand", "Mileage_km", "Horsepower"]],
-    columns=["Brand"],
-    drop_first=False,
-    dtype=int,
-)
-y_cars = cars_df["Price_EUR"]
-
-X_tr, X_te, y_tr, y_te = train_test_split(X_cars, y_cars, test_size=0.25, random_state=42)
-
-car_model = LinearRegression()
-car_model.fit(X_tr, y_tr)
-
-y_te_pred = car_model.predict(X_te)
-print(f"\nAuto-Modell R²:   {r2_score(y_te, y_te_pred):.4f}")
-print(f"Auto-Modell MAE:  {mean_absolute_error(y_te, y_te_pred):.2f} €")
-print(f"Auto-Modell RMSE: {root_mean_squared_error(y_te, y_te_pred):.2f} €")
-
-# 5. Einzelprognose: VW, 30.000 km, 150 PS
-neues_auto = pd.DataFrame(0, index=[0], columns=X_cars.columns)
-neues_auto["Mileage_km"] = 30000
-neues_auto["Horsepower"] = 150
-if "Brand_VW" in neues_auto.columns:
-    neues_auto["Brand_VW"] = 1
-
-print("Prognostizierter Preis (VW, 30.000 km, 150 PS):", round(car_model.predict(neues_auto)[0], 2), "€")
-```
-
----
-
-### Beispiel B (Probe-PLF 1): Smartphones (`smartphones_sales.csv`)
-
-```python
-import matplotlib.pyplot as plt
-import pandas as pd
-import seaborn as sns
-from sklearn.linear_model import LinearRegression
-from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
-from sklearn.model_selection import train_test_split
-
-# ==========================================
-# 1. PANDAS-AUFGABE
-# ==========================================
-df = pd.read_csv("smartphones_sales.csv")
-
-print("Erste 5 Zeilen:\n", df.head(5))
-print("\nFehlende Werte (NaN) pro Spalte:\n", df.isnull().sum())
-
-max_price = df["Price_EUR"].max()
-avg_battery = df["Battery_mAh"].mean()
-print(f"\nHöchster Verkaufspreis (Price_EUR): {max_price:.2f} EUR")
-print(f"Durchschnittliche Akkukapazität (Battery_mAh): {avg_battery:.2f} mAh")
-
-df_filtered = df[(df["Brand"] == "Apple") | (df["Storage_GB"] >= 256)]
-
-grp = (
-    df_filtered.groupby("Brand", as_index=False)
-    .agg(
+        min_price=("Price_EUR", "min"),
         avg_price=("Price_EUR", "mean"),
-        avg_ram=("RAM_GB", "mean"),
-        anzahl_smartphones=("Phone_ID", "count"),
+        max_price=("Price_EUR", "max"),
+        avg_mileage=("Mileage_km", "mean"),
+        number_of_cars=("Car_ID", "count")
     )
     .sort_values("avg_price", ascending=False)
 )
-print("\nGefilterte Auswertung pro Brand:\n", grp)
 
-# ==========================================
-# 2. VISUALISIERUNGSAUFGABE (ungefiltert)
-# ==========================================
-sns.set_style("whitegrid")
+print(brand_summary)
 
-# 2.1 Barplot: Durchschnittlicher Preis pro Brand
-avg_price_by_brand = df.groupby("Brand")["Price_EUR"].mean()
-plt.figure(figsize=(7, 4))
-plt.bar(avg_price_by_brand.index, avg_price_by_brand.values)
-plt.title("Durchschnittlicher Verkaufspreis pro Brand")
-plt.xlabel("Brand")
-plt.ylabel("Durchschnittlicher Price_EUR")
-plt.tight_layout()
-plt.show()
+# ==================================================
+# 5. ENCODING UND FEATURES
+# ==================================================
 
-# 2.2 Gestapeltes Säulendiagramm: Samsung & Xiaomi (Ø Battery_mAh)
-marken = ["Samsung", "Xiaomi"]
-avg_bat_two = df[df["Brand"].isin(marken)].groupby("Brand")["Battery_mAh"].mean().reindex(marken)
-
-plt.figure(figsize=(6, 5))
-plt.bar("Samsung & Xiaomi", avg_bat_two["Samsung"], label="Samsung")
-plt.bar(
-    "Samsung & Xiaomi",
-    avg_bat_two["Xiaomi"],
-    bottom=avg_bat_two["Samsung"],
-    label="Xiaomi",
+X = pd.get_dummies(
+    cars_df[["Brand", "Mileage_km", "Horsepower"]],
+    columns=["Brand"],
+    drop_first=True,
+    dtype=int
 )
-plt.title("Gestapeltes Säulendiagramm: Ø Battery_mAh")
-plt.ylabel("Durchschnittliche Battery_mAh")
-plt.legend()
-plt.tight_layout()
-plt.show()
 
-# 2.3 Scatterplot: Storage_GB vs. Price_EUR nach Brand
-plt.figure(figsize=(7, 5))
-sns.scatterplot(data=df, x="Storage_GB", y="Price_EUR", hue="Brand")
-plt.title("Storage_GB vs. Price_EUR nach Brand")
-plt.xlabel("Storage_GB")
-plt.ylabel("Price_EUR")
-plt.tight_layout()
-plt.show()
+y = cars_df["Price_EUR"]
 
-# ==========================================
-# 3. PROGNOSEAUFGABE: VERKAUFSPREIS (Price_EUR)
-# ==========================================
-features = ["Brand", "Storage_GB", "RAM_GB", "Battery_mAh", "Age_Months"]
-target = "Price_EUR"
+# ==================================================
+# 6. TRAIN-TEST-SPLIT
+# ==================================================
 
-print("\nDatentypen:\n", df[features + [target]].dtypes)
-df_clean = df.dropna(subset=features + [target]).copy()
-
-X = pd.get_dummies(df_clean[features], columns=["Brand"], drop_first=False, dtype=int)
-y = df_clean[target]
-
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)
-
-model = LinearRegression()
-model.fit(X_train, y_train)
-
-y_test_pred = model.predict(X_test)
-print(f"\nTest R²:   {r2_score(y_test, y_test_pred):.4f}")
-print(f"Test MAE:  {mean_absolute_error(y_test, y_test_pred):.2f} EUR")
-print(f"Test RMSE: {root_mean_squared_error(y_test, y_test_pred):.2f} EUR")
-
-for col, coef in zip(X.columns, model.coef_):
-    print(f"  {col}: {coef:.4f}")
-
-# Interpretation als Kommentar im Code:
-# - Modellgüte (R² & RMSE): Mit R² ≈ 0.94 erklärt das Modell ca. 94 % der Preisstreuung auf
-#   den Testdaten. Der RMSE von ca. 44 EUR (MAE ca. 36 EUR) ist im Verhältnis zu Smartphone-Preisen
-#   von mehreren hundert Euro ein sehr guter Wert.
-# - Einfluss von Age_Months: Der Koeffizient von Age_Months ist negativ (ca. -7.32 EUR pro Monat).
-#   Das bedeutet: Mit jedem zusätzlichen Monat Alter sinkt der prognostizierte Verkaufspreis
-#   durchschnittlich um rund 7,32 EUR (Wertverlust bei konstant gehaltenen übrigen Merkmalen).
-
-# Einzelprognose: 2 Monate altes Samsung-Smartphone, 256 GB, 8 GB RAM, 4500 mAh
-neues_phone = pd.DataFrame(0, index=[0], columns=X.columns)
-neues_phone["Storage_GB"] = 256
-neues_phone["RAM_GB"] = 8
-neues_phone["Battery_mAh"] = 4500
-neues_phone["Age_Months"] = 2
-if "Brand_Samsung" in neues_phone.columns:
-    neues_phone["Brand_Samsung"] = 1
-
-print(f"\nPrognostizierter Preis: {model.predict(neues_phone)[0]:.2f} EUR")
-```
-
----
-
-### Beispiel C (Probe-PLF 2): Alle Iris-Konstellationen (`iris.csv` & `iris_erw.csv`)
-
-#### Konstellation 1: Pandas-Aufgabe (Standard-Spaltennamen `Species`, `PetalLengthCm`, `PetalWidthCm`)
-
-```python
-import pandas as pd
-
-df = pd.read_csv("iris.csv")
-
-max_petal_length = df["PetalLengthCm"].max()
-print("Höchste Blütenblattlänge:", max_petal_length)
-
-df_filtered = df[(df["Species"] == "Iris-setosa") | (df["SepalLengthCm"] > 6.0)]
-
-result_df = (
-    df_filtered.groupby("Species", as_index=False)
-    .agg(
-        avg_PetalLengthCm=("PetalLengthCm", "mean"),
-        avg_PetalWidthCm=("PetalWidthCm", "mean"),
-    )
-    .sort_values("Species", ascending=True)
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.25,
+    random_state=42
 )
-print(result_df)
-```
 
-#### Konstellation 2: Pandas-Aufgabe (Kleinschreibung: `species`, `petal_length`, `petal_width`, `sepal_length`)
-
-```python
-import pandas as pd
-
-df = pd.read_csv("iris.csv")
-print("Höchste Blütenblattlänge:", df["petal_length"].max())
-
-df_filtered = df[(df["species"] == "Iris-setosa") | (df["sepal_length"] > 6.0)]
-
-result_df = (
-    df_filtered.groupby("species", as_index=False)
-    .agg(
-        avg_petal_length=("petal_length", "mean"),
-        avg_petal_width=("petal_width", "mean"),
-    )
-    .sort_values("species", ascending=True)
-)
-print(result_df)
-```
-
-#### Konstellation 3: Visualisierung (Liniendiagramm + gestapeltes Säulendiagramm)
-
-```python
-import matplotlib.pyplot as plt
-import pandas as pd
-
-df = pd.read_csv("iris.csv")
-
-# 1. Liniendiagramm: Ø SepalLengthCm pro Species (ungefiltert)
-avg_sepal = df.groupby("Species")["SepalLengthCm"].mean()
-plt.figure(figsize=(7, 4))
-plt.plot(avg_sepal.index, avg_sepal.values, marker="o")
-plt.title("Durchschnittliche SepalLengthCm pro Species")
-plt.xlabel("Species")
-plt.ylabel("Durchschnittliche SepalLengthCm")
-plt.grid(True)
-plt.tight_layout()
-plt.show()
-
-# 2. Gestapeltes Säulendiagramm für Iris-versicolor & Iris-virginica (Ø PetalLengthCm)
-arten = ["Iris-versicolor", "Iris-virginica"]
-avg_petal = df[df["Species"].isin(arten)].groupby("Species")["PetalLengthCm"].mean().reindex(arten)
-
-plt.figure(figsize=(6, 5))
-plt.bar("Iris-versicolor & Iris-virginica", avg_petal["Iris-versicolor"], label="Iris-versicolor")
-plt.bar(
-    "Iris-versicolor & Iris-virginica",
-    avg_petal["Iris-virginica"],
-    bottom=avg_petal["Iris-versicolor"],
-    label="Iris-virginica",
-)
-plt.title("Gestapeltes Säulendiagramm: Ø PetalLengthCm")
-plt.ylabel("Durchschnittliche PetalLengthCm")
-plt.legend()
-plt.tight_layout()
-plt.show()
-```
-
-#### Konstellation 4: Prognose `PetalLengthCm` (One-Hot `drop_first=False`, 50/50 Split, `random_state=20`)
-
-```python
-import pandas as pd
-from sklearn.linear_model import LinearRegression
-from sklearn.metrics import r2_score
-from sklearn.model_selection import train_test_split
-
-df_erw = pd.read_csv("iris_erw.csv")
-print("Fehlende Werte:\n", df_erw[["Species", "PetalWidthCm", "PetalLengthCm"]].isnull().sum())
-
-df_clean = df_erw.dropna(subset=["Species", "PetalWidthCm", "PetalLengthCm"]).copy()
-
-X = pd.get_dummies(df_clean[["Species", "PetalWidthCm"]], columns=["Species"], drop_first=False, dtype=int)
-y = df_clean["PetalLengthCm"]
-
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.5, random_state=20)
+# ==================================================
+# 7. REGRESSION
+# ==================================================
 
 model = LinearRegression()
 model.fit(X_train, y_train)
 
 y_pred = model.predict(X_test)
-print(f"R² auf Testdaten: {r2_score(y_test, y_pred):.4f}")
 
-# Begründung als Kommentar im Code:
-# Ja, ein R²-Wert von ca. 0.94–0.95 auf den Testdaten ist sehr gut: Rund 94–95 % der Streuung
-# von PetalLengthCm werden durch Species und PetalWidthCm erklärt. Da der Datensatz klein ist
-# und 50 % Testdaten verwendet werden, kann R² bei anderen random_state-Werten leicht schwanken.
+# ==================================================
+# 8. EVALUATION
+# ==================================================
 
-neue_blume = pd.DataFrame(0, index=[0], columns=X.columns)
-neue_blume["PetalWidthCm"] = 0.2
-if "Species_Iris-setosa" in neue_blume.columns:
-    neue_blume["Species_Iris-setosa"] = 1
+print("R²:", r2_score(y_test, y_pred))
+print("MAE:", mean_absolute_error(y_test, y_pred))
+print("RMSE:", root_mean_squared_error(y_test, y_pred))
 
-print(f"Prognose (Iris-setosa, PetalWidthCm=0.2): {model.predict(neue_blume)[0]:.4f}")
+# ==================================================
+# 9. EINZELPROGNOSE
+# ==================================================
+
+new_car = pd.DataFrame(0, index=[0], columns=X.columns)
+
+new_car["Mileage_km"] = 30000
+new_car["Horsepower"] = 150
+
+if "Brand_VW" in new_car.columns:
+    new_car["Brand_VW"] = 1
+
+price_prediction = model.predict(new_car)[0]
+
+print("Prognostizierter VW-Preis:", round(price_prediction, 2), "EUR")
 ```
 
-#### Konstellation 5: Prognose `PetalLengthCm` (`drop_first=True` & Ordinal-Variante)
+**Hinweis:** Der Datensatz enthält nur acht Autos. Die Testmetriken
+können deshalb stark schwanken und sind nicht als verlässliche Aussage
+über den realen Automarkt zu verstehen.
 
-```python
+------------------------------------------------------------------------
+
+# 14. Komplettbeispiel 3: Iris-Datensatz
+
+## 14.1 Pandas-Aufgabe mit Standard-Spaltennamen
+
+Typische Spalten: - `Species` - `SepalLengthCm` - `SepalWidthCm` -
+`PetalLengthCm` - `PetalWidthCm`
+
+``` python
+import pandas as pd
+
+df = pd.read_csv("iris.csv")
+
+# Höchste Blütenblattlänge
+print(df["PetalLengthCm"].max())
+
+# Iris-setosa ODER SepalLengthCm > 6
+df_filtered = df[
+    (df["Species"] == "Iris-setosa") |
+    (df["SepalLengthCm"] > 6.0)
+]
+
+# Durchschnittliche Blütenblattmaße pro Art
+result = (
+    df_filtered.groupby("Species", as_index=False)
+    .agg(
+        avg_petal_length=("PetalLengthCm", "mean"),
+        avg_petal_width=("PetalWidthCm", "mean")
+    )
+    .sort_values("Species")
+)
+
+print(result)
+```
+
+## 14.2 Pandas-Aufgabe mit kleingeschriebenen Spaltennamen
+
+Manche Iris-Dateien verwenden beispielsweise `species`, `petal_length`,
+`petal_width` und `sepal_length`.
+
+``` python
+import pandas as pd
+
+df = pd.read_csv("iris.csv")
+
+print(df["petal_length"].max())
+
+df_filtered = df[
+    (df["species"] == "Iris-setosa") |
+    (df["sepal_length"] > 6.0)
+]
+
+result = (
+    df_filtered.groupby("species", as_index=False)
+    .agg(
+        avg_petal_length=("petal_length", "mean"),
+        avg_petal_width=("petal_width", "mean")
+    )
+    .sort_values("species")
+)
+
+print(result)
+```
+
+**Achtung:** Verwende nur die Spaltennamen, die wirklich in deiner Datei
+stehen. Prüfe sie mit `print(df.columns.tolist())`.
+
+## 14.3 Iris visualisieren
+
+``` python
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+df = pd.read_csv("iris.csv")
+
+# Liniendiagramm: durchschnittliche Kelchblattlänge pro Art
+avg_sepal = df.groupby("Species")["SepalLengthCm"].mean()
+
+plt.figure(figsize=(7, 4))
+plt.plot(avg_sepal.index, avg_sepal.values, marker="o")
+plt.title("Durchschnittliche SepalLengthCm pro Species")
+plt.xlabel("Species")
+plt.ylabel("SepalLengthCm")
+plt.grid(True)
+plt.tight_layout()
+plt.show()
+
+# Scatterplot: Petal-Länge und Petal-Breite
+plt.figure(figsize=(7, 5))
+sns.scatterplot(
+    data=df,
+    x="PetalLengthCm",
+    y="PetalWidthCm",
+    hue="Species"
+)
+plt.title("Petal Length vs. Petal Width")
+plt.tight_layout()
+plt.show()
+```
+
+## 14.4 Iris-Regression: PetalLengthCm vorhersagen
+
+**Ziel:** `PetalLengthCm` anhand von `Species` und `PetalWidthCm`
+vorhersagen.
+
+``` python
 import pandas as pd
 from sklearn.linear_model import LinearRegression
-from sklearn.metrics import r2_score
 from sklearn.model_selection import train_test_split
+from sklearn.metrics import r2_score, mean_absolute_error
 
-df_erw = pd.read_csv("iris_erw.csv").dropna(subset=["Species", "PetalWidthCm", "PetalLengthCm"]).copy()
+df = pd.read_csv("iris_erw.csv")
 
-# Variante 1: One-Hot mit drop_first=True (Iris-setosa ist Referenzkategorie = alle Dummy-Spalten 0)
-X_ohe = pd.get_dummies(df_erw[["Species", "PetalWidthCm"]], columns=["Species"], drop_first=True, dtype=int)
-y = df_erw["PetalLengthCm"]
+# Benötigte Spalten prüfen
+print(df[["Species", "PetalWidthCm", "PetalLengthCm"]].isnull().sum())
 
-X_tr, X_te, y_tr, y_te = train_test_split(X_ohe, y, test_size=0.5, random_state=20)
-m1 = LinearRegression().fit(X_tr, y_tr)
-print("R² (drop_first=True):", round(r2_score(y_te, m1.predict(X_te)), 4))
+# Fehlende Werte in den benötigten Spalten entfernen
+df_clean = df.dropna(
+    subset=["Species", "PetalWidthCm", "PetalLengthCm"]
+).copy()
 
-blume_ref = pd.DataFrame(0, index=[0], columns=X_ohe.columns)
-blume_ref["PetalWidthCm"] = 0.2
-print("Prognose (drop_first=True):", round(m1.predict(blume_ref)[0], 4))
+# Features und Target
+X = pd.get_dummies(
+    df_clean[["Species", "PetalWidthCm"]],
+    columns=["Species"],
+    drop_first=False,
+    dtype=int
+)
 
-# Variante 2: Ordinales Mapping (nur falls ausdrücklich verlangt)
-species_map = {"Iris-setosa": 1, "Iris-versicolor": 2, "Iris-virginica": 3}
-df_erw["Species_code"] = df_erw["Species"].map(species_map)
-X_ord = df_erw[["Species_code", "PetalWidthCm"]]
+y = df_clean["PetalLengthCm"]
 
-X_tr2, X_te2, y_tr2, y_te2 = train_test_split(X_ord, y, test_size=0.5, random_state=20)
-m2 = LinearRegression().fit(X_tr2, y_tr2)
-print("R² (Ordinal):", round(r2_score(y_te2, m2.predict(X_te2)), 4))
+# Split – Werte aus der Aufgabenstellung verwenden
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.5,
+    random_state=20
+)
+
+# Modell trainieren
+model = LinearRegression()
+model.fit(X_train, y_train)
+
+# Vorhersage und Evaluation
+y_pred = model.predict(X_test)
+
+print("R²:", r2_score(y_test, y_pred))
+print("MAE:", mean_absolute_error(y_test, y_pred))
+
+# Neue Blume vorhersagen
+new_flower = pd.DataFrame(0, index=[0], columns=X.columns)
+new_flower["PetalWidthCm"] = 0.2
+
+if "Species_Iris-setosa" in new_flower.columns:
+    new_flower["Species_Iris-setosa"] = 1
+
+print("Prognose:", model.predict(new_flower)[0])
 ```
+
+### Iris: `drop_first=True`
+
+``` python
+X = pd.get_dummies(
+    df_clean[["Species", "PetalWidthCm"]],
+    columns=["Species"],
+    drop_first=True,
+    dtype=int
+)
+```
+
+Bei `drop_first=True` ist die ausgelassene Kategorie die Referenz. Wenn
+beispielsweise `Iris-setosa` ausgelassen wurde, bedeutet eine Zeile mit
+allen Species-Dummy-Spalten auf 0 die Referenzkategorie `Iris-setosa`.
+
+### Iris: Ordinales Mapping
+
+``` python
+species_map = {
+    "Iris-setosa": 1,
+    "Iris-versicolor": 2,
+    "Iris-virginica": 3
+}
+
+df_clean["Species_code"] = df_clean["Species"].map(species_map)
+
+X_ordinal = df_clean[["Species_code", "PetalWidthCm"]]
+y = df_clean["PetalLengthCm"]
+```
+
+**Wichtige fachliche Unterscheidung:** Iris-Arten besitzen keine
+natürliche Rangfolge. One-Hot-Encoding ist daher normalerweise die
+passendere Darstellung. Verwende das Ordinal-Mapping nur, wenn es
+ausdrücklich verlangt wird oder die Aufgabenstellung diese Codierung
+vorgibt.
+
+------------------------------------------------------------------------
+
+## 15. PLF-Aufgaben schnell erkennen
+
+  Wenn in der Aufgabe steht ...         Verwende ...
+  ------------------------------------- -----------------------------
+  Datei laden                           `pd.read_csv()`
+  erste Zeilen anzeigen                 `head()`
+  Anzahl Zeilen und Spalten             `shape`
+  Datentypen anzeigen                   `dtypes`
+  fehlende Werte zählen                 `isnull().sum()`
+  Durchschnitt berechnen                `mean()`
+  Median berechnen                      `median()`
+  größten / kleinsten Wert              `max()` / `min()`
+  Häufigkeit pro Kategorie              `value_counts()`
+  Spalten auswählen                     `df[["A", "B"]]`
+  Zeilen nach Bedingung auswählen       `df[condition]`
+  UND / ODER                            `&` / `\|`
+  mehrere Kategorien auswählen          `isin()`
+  Kennzahlen pro Kategorie              `groupby().agg()`
+  Ergebnis sortieren                    `sort_values()`
+  fehlende Zeilen entfernen             `dropna()`
+  fehlende Zahlen ersetzen              `fillna(median())`
+  Textkategorien umwandeln              `get_dummies()`
+  Trainings- und Testdaten erstellen    `train_test_split()`
+  lineares Modell trainieren            `LinearRegression().fit()`
+  Vorhersage erstellen                  `predict()`
+  Modellgüte                            `r2_score()`
+  durchschnittlicher absoluter Fehler   `mean_absolute_error()`
+  quadratischer Fehler                  `mean_squared_error()`
+  Fehler in Originaleinheit             `root_mean_squared_error()`
+  Zusammenhang zweier Zahlenvariablen   `sns.scatterplot()`
+  Kategorien vergleichen                `plt.bar()`
+  Entwicklung zeigen                    `plt.plot()`
+  Ausreißer und Verteilung              `sns.boxplot()`
+  Korrelationsmatrix                    `sns.heatmap()`
+
+------------------------------------------------------------------------
+
+## 16. Häufige Fehler -- Kurzcheck
+
+### Pandas
+
+-   [ ] Spaltennamen exakt geprüft?
+-   [ ] Bei mehreren Spalten doppelte eckige Klammern verwendet?
+-   [ ] Bei `&` und `|` jede Bedingung in Klammern gesetzt?
+-   [ ] `&` für UND und `|` für ODER verwendet?
+-   [ ] Bei `groupby().agg()` die richtigen Spalten und Funktionen
+    gewählt?
+-   [ ] Vor dem Gruppieren geprüft, ob fehlende Werte das Ergebnis
+    beeinflussen?
+
+### Visualisierung
+
+-   [ ] Achsentitel und Diagrammtitel gesetzt?
+-   [ ] `plt.show()` aufgerufen?
+-   [ ] Beim Scatterplot sinnvolle numerische X- und Y-Spalten gewählt?
+-   [ ] Gestapelte Balken nur für sinnvoll addierbare Werte verwendet?
+
+### Machine Learning
+
+-   [ ] `X` (Features) und `y` (Target) richtig getrennt?
+-   [ ] Textkategorien passend enkodiert?
+-   [ ] Train-Test-Split mit den geforderten Parametern durchgeführt?
+-   [ ] Imputer und Scaler nur auf Trainingsdaten gefittet?
+-   [ ] Testdaten nur mit `transform()` transformiert?
+-   [ ] Modell auf `X_train` und `y_train` trainiert?
+-   [ ] Evaluation auf Testdaten durchgeführt?
+-   [ ] Neue Daten mit denselben Features und derselben
+    Spaltenreihenfolge erstellt?
+-   [ ] Bei einem trainierten Preprocessing auch neue Daten durch
+    denselben Imputer und Scaler geschickt?
+
+### Allgemeine Python-Fehler
+
+-   [ ] Imports vorhanden?
+-   [ ] Klammern und Anführungszeichen geschlossen?
+-   [ ] Variablennamen einheitlich geschrieben?
+-   [ ] Groß- und Kleinschreibung beachtet?
+-   [ ] Richtige CSV-Datei geladen?
+-   [ ] Bibliotheken installiert und verfügbar?
+
+------------------------------------------------------------------------
+
+## Mini-Merkschema für eine typische ML-Aufgabe
+
+``` python
+# 1. Daten laden
+df = pd.read_csv("datei.csv")
+
+# 2. Fehlende benötigte Zielwerte behandeln
+df = df.dropna(subset=["Target"]).copy()
+
+# 3. Features und Target
+X = df[["Feature1", "Feature2"]]
+y = df["Target"]
+
+# 4. Kategorien umwandeln, falls nötig
+X = pd.get_dummies(X, columns=["Kategorie"], drop_first=True, dtype=int)
+
+# 5. Train-Test-Split
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.25, random_state=42
+)
+
+# 6. Modell trainieren
+model = LinearRegression()
+model.fit(X_train, y_train)
+
+# 7. Vorhersage
+y_pred = model.predict(X_test)
+
+# 8. Evaluation
+print("R²:", r2_score(y_test, y_pred))
+print("MAE:", mean_absolute_error(y_test, y_pred))
+```
+
+> **Prüfungstipp:** Passe Dateinamen, Spaltennamen, Filterbedingungen,
+> Features, Target, `test_size` und `random_state` immer an die konkrete
+> Aufgabenstellung an. Die Beispiele sind Vorlagen -- nicht jede Aufgabe
+> verlangt alle Schritte.
